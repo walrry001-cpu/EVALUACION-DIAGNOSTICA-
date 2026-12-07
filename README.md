@@ -1,11 +1,11 @@
 # Evaluador de Prueba Diagnóstica · 6.° "E"
 
-Todo está dentro de `index.html` (ícono, Excel, teléfonos cifrados). No hay otros archivos.
+Los datos (ícono, Excel, teléfonos cifrados) están dentro de `index.html`. `manifest.json`, `sw.js` e `icons/` solo sirven para poder INSTALAR la app en el celular.
 
 ## Subir a GitHub
-1. Suba `index.html` a la raíz del repositorio (reemplace el anterior).
+1. Suba TODOS los archivos de esta carpeta (index.html, manifest.json, sw.js e icons/) a la raíz del repositorio.
 2. Settings → Pages → Deploy from a branch → main / (root).
-3. Abra la página con internet y recárguela dos veces. Abajo debe decir **Versión 20261207a**.
+3. Abra la página con internet y recárguela dos veces. Abajo debe decir **Versión 20261207b**.
 
 ## Uso
 - **Padres:** escriba su clave y pulse "Recuperar teléfonos" (una vez por dispositivo).
