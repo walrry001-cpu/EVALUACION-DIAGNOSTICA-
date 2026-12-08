@@ -64,6 +64,7 @@ textarea.msg{width:100%;font:inherit;font-size:13px;margin-top:6px;} input[type=
   <button data-tab="claves">Claves</button>
   <button data-tab="padres">Padres</button>
   <button data-tab="excel">Excel</button>
+  <button data-tab="informe">Informe</button>
   <button data-tab="copia">Copia</button>
 </nav>
 <main>
@@ -72,9 +73,10 @@ textarea.msg{width:100%;font:inherit;font-size:13px;margin-top:6px;} input[type=
   <section id="tab-claves"><div id="clavesBox"></div></section>
   <section id="tab-padres"><div id="padresBox"></div></section>
   <section id="tab-excel"><div id="excelBox"></div></section>
+  <section id="tab-informe"><div id="informeBox"></div></section>
   <section id="tab-copia"><div id="copiaBox"></div></section>
 </main>
-<div class="foot">Evaluador de prueba diagnóstica · Prof. Walter Rodrigo Arribasplata Chavarry<br>Los datos se guardan solo en este dispositivo · Versión 20261207b</div>
+<div class="foot">Evaluador de prueba diagnóstica · Prof. Walter Rodrigo Arribasplata Chavarry<br>Los datos se guardan solo en este dispositivo · Versión 20261208a</div>
 <div id="printArea"></div>
 
 <script>
@@ -431,7 +433,7 @@ function renderCopia(){
 function go(tab){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='tab-'+tab));
-  ({evaluar:renderEvaluar,resultados:renderResultados,claves:renderClaves,padres:()=>renderPadres(),excel:renderExcel,copia:renderCopia})[tab]();
+  ({evaluar:renderEvaluar,resultados:renderResultados,claves:renderClaves,padres:()=>renderPadres(),excel:renderExcel,informe:renderInforme,copia:renderCopia})[tab]();
   window.scrollTo(0,0);
 }
 function nextPending(){ const n = ROSTER.find(r=>!isDone(S.area,r.n) && !(recOf(S.area,r.n)&&recOf(S.area,r.n).ausente)); if(n){ S.sel=n.n; S.view='form'; } else S.view='list'; renderEvaluar(); window.scrollTo(0,0); }
@@ -471,15 +473,176 @@ document.addEventListener('change', ev=>{
   if(i.dataset.th){ const v=Number(i.value); if(v>0&&v<=100){ S.th[i.dataset.th]=v; save('th',S.th); } }
 });
 renderEvaluar();
+/* ================= INFORME DE RESULTADOS (formato de la Estrategia de Refuerzo Escolar) ================= */
+S.inf = load('inf',{});
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','setiembre','octubre','noviembre','diciembre'];
+const fechaLarga = iso=>{ const d=iso?new Date(iso+'T12:00:00'):new Date(); return `${d.getDate()} de ${MESES[d.getMonth()]} del ${d.getFullYear()}`; };
+const hoyISO = ()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const pc = (n,N)=> N ? Math.round(n*1000/N)/10 : 0;
+const lista = a=> a.length<=1 ? a.join('') : a.slice(0,-1).join(', ')+' y '+a[a.length-1];
+const AREA_ORDEN = ['lectura','escritura','mate'];
+const AREA_COMP = {lectura:'Lee diversos tipos de textos escritos en su lengua materna', escritura:'Escribe diversos tipos de textos en su lengua materna', mate:'Resuelve problemas de cantidad; de regularidad, equivalencia y cambio; de forma, movimiento y localización; y de gestión de datos e incertidumbre'};
+
+function infoArea(area){
+  const A = AREAS[area], st = aulaStats(area);
+  const fechas = ROSTER.map(r=>recOf(area,r.n)).filter(r=>r&&r.done&&!r.ausente).map(r=>r.t).sort();
+  const aus = ROSTER.filter(r=>{ const x=recOf(area,r.n); return x&&x.ausente; }).length;
+  const pq = A.items.map((it,i)=>({n:it.n, desc:it.desc, p:pc(st.perQ[i].A,st.N)}));
+  const orden = pq.slice().sort((a,b)=>b.p-a.p);
+  const caps = Object.entries(A.caps).map(([k,t])=>({k,t,p:st.perCap[k]})).sort((a,b)=>b.p-a.p);
+  return {A,st,fechas,aus,pq,mejores:orden.slice(0,3),peores:orden.slice(-3).reverse(),caps};
+}
+function fechasTxt(i){ if(!i.fechas.length) return 'sin fecha registrada'; const a=i.fechas[0], b=i.fechas[i.fechas.length-1]; const f=x=>fechaLarga(x.slice(0,10)); return a.slice(0,10)===b.slice(0,10) ? 'el '+f(a) : 'entre el '+f(a)+' y el '+f(b); }
+
+function defaultsInforme(){
+  const I = {}; AREA_ORDEN.forEach(a=>I[a]=infoArea(a));
+  const d = {};
+  d.ant1 = 'Informe de resultados de la evaluación diagnóstica de la Etapa 1 (Reconocimiento de necesidades de aprendizaje) de la Estrategia de Refuerzo Escolar 2026, presentado a la Dirección de la I.E. N.° 82019 "La Florida del Inca" (indicar N.° y fecha del informe).';
+  d.ant2 = 'Informe de fortalecimiento y acompañamiento a docentes de refuerzo escolar de la Etapa 2 (indicar N.° y fecha del informe).';
+  d.instr = `Se utilizaron las pruebas de 6.° grado de Educación Primaria de Lectura (25 preguntas: 24 de alternativas y 1 de respuesta escrita, sobre 5 textos), de Matemática (28 preguntas: 23 de alternativas y 5 de respuesta abierta) y la evaluación de Escritura (producción de una carta, valorada con 6 criterios). Las preguntas de alternativas se calificaron con una clave de respuestas revisada por el docente; las abiertas y los criterios de escritura fueron valorados por el docente. Las marcas se registraron en el Evaluador de Prueba Diagnóstica de la I.E. y se trasladaron a los registros de Excel de cada área.`;
+  d.modal = `La aplicación se realizó de forma presencial y en aula, con los estudiantes del 6.° grado "E". Fechas de aplicación: Lectura, ${fechasTxt(I.lectura)}; Escritura, ${fechasTxt(I.escritura)}; Matemática, ${fechasTxt(I.mate)}.\nEstructura: cada prueba se organiza por competencia y capacidad (Lectura: 3 capacidades; Escritura: 3 capacidades y 6 criterios; Matemática: 4 competencias).\nNiveles de aprendizaje: en Lectura y Matemática se calculó el porcentaje de puntos (respuesta adecuada = 1 punto; parcial = 0,5; inadecuada u omitida = 0) y se asignó AD con ${S.th.AD}% o más, A con ${S.th.A}% o más, B con ${S.th.B}% o más y C con menos de ${S.th.B}%. En Escritura, 6 criterios logrados = AD, 5 = A, 3 a 4 = B y 0 a 2 = C.\nAcciones posteriores: el docente de aula analizó los resultados por pregunta y por capacidad, comunicó los resultados a los estudiantes y a las familias, y organizó actividades de reforzamiento para quienes se ubican en los niveles B y C.`;
+  d.acciones = 'Espacio de reflexión con los estudiantes sobre sus progresos y los aspectos por mejorar. Jornada de reflexión entre el equipo directivo y los docentes sobre los progresos en los aprendizajes. Retroalimentación individual a los estudiantes y comunicación de los resultados a las familias. (Complete con las fechas y evidencias de su I.E.)';
+  const conc = [], rec = [];
+  AREA_ORDEN.forEach(a=>{
+    const x=I[a], N=x.st.N, lab=x.A.label;
+    if(!N){ conc.push(`En ${lab} aún no se registran estudiantes evaluados.`); return; }
+    const sat = x.st.lv.AD + x.st.lv.A, bajo = x.st.lv.B + x.st.lv.C;
+    conc.push(`En ${lab}, de ${N} estudiantes evaluados, ${sat} (${pc(sat,N)}%) se ubican en los niveles AD y A, ${x.st.lv.B} (${pc(x.st.lv.B,N)}%) en proceso (B) y ${x.st.lv.C} (${pc(x.st.lv.C,N)}%) en inicio (C). La capacidad o competencia con mayor logro fue «${x.caps[0].t}» (${x.caps[0].p}%) y la de menor logro, «${x.caps[x.caps.length-1].t}» (${x.caps[x.caps.length-1].p}%).`);
+    rec.push(`${lab}: reforzar «${x.caps[x.caps.length-1].t}» mediante actividades graduadas y retroalimentación continua; dar acompañamiento cercano a los ${bajo} estudiante(s) en niveles B y C, y reconocer y retar a quienes lograron AD y A con tareas de mayor complejidad.`);
+  });
+  conc.push('La aplicación de la evaluación permitió contar con información por estudiante, por pregunta y por capacidad para tomar decisiones pedagógicas en el cierre de la estrategia de refuerzo escolar.');
+  rec.push('Mantener el uso de los registros por estudiante y por capacidad para el seguimiento de los aprendizajes, y comunicar periódicamente los resultados a las familias.');
+  rec.push('Programar espacios de reflexión pedagógica entre el equipo directivo y los docentes para ajustar las estrategias de reforzamiento a partir de estos resultados.');
+  d.concl = conc.join('\n'); d.recom = rec.join('\n');
+  return d;
+}
+function infGet(){
+  const base = {nro:'01', fecha:hoyISO(), de:'Walter Rodrigo Arribasplata Chavarry', cargo:'COORDINADOR(A) DEL GRADO 6.° "E"', grado:'6.°', lugar:'Cajamarca'};
+  return Object.assign(base, defaultsInforme(), S.inf);
+}
+
+/* ---- Contenido como bloques (sirve para Word y para PDF) ---- */
+function bloquesInforme(){
+  const F = infGet(), B = [], P = (t,o={})=>B.push(Object.assign({p:t},o)), parr = t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  const asunto = `INFORME DE RESULTADOS DE LA APLICACIÓN DE LAS EVALUACIONES DE SALIDA DE MATEMÁTICA Y COMUNICACIÓN EN EL ${F.grado.toUpperCase()} GRADO DEL NIVEL DE EDUCACIÓN PRIMARIA EN EL MARCO DE LA ESTRATEGIA DE REFUERZO ESCOLAR 2026`;
+  P(`${F.lugar}, ${fechaLarga(F.fecha)}`,{al:'right'});
+  P(`INFORME N° ${F.nro}-2026/IE 82019 “LFI” – ${F.grado.toUpperCase()} GRADO`,{b:1,u:1,al:'center',after:240});
+  B.push({kv:[['A','Segundo R. Ayala Salazar','DIRECTOR DE LA IE. N° 82019 “LA FLORIDA DEL INCA”'],['De',F.de,F.cargo],['Asunto',asunto,null],['Referencia','RVM N° 094-2025-MINEDU','RM N° 057-2026-MINEDU']]});
+  P('Tengo el agrado de dirigirme a usted, en atención al asunto del rubro y el documento de la referencia, para informarle lo siguiente:',{al:'both'});
+  P('1. ANTECEDENTES',{b:1,before:160});
+  P('1.1 '+F.ant1,{al:'both',ind:425}); P('1.2 '+F.ant2,{al:'both',ind:425});
+  P('2. ANÁLISIS',{b:1,before:160});
+  P('2.1 De acuerdo con lo establecido por la Resolución Viceministerial N° 094-2025-MINEDU, que aprueba las disposiciones para la implementación de la Estrategia Nacional de Refuerzo Escolar en instituciones educativas públicas de Educación Básica Regular, y en el marco de la Resolución Ministerial N° 057-2026-MINEDU (Compromisos de Desempeño 2026, indicador 2.1), se presenta el análisis de los resultados de la aplicación de la evaluación de salida de matemática y comunicación, correspondiente a la etapa 3, denominada Etapa de Cierre.',{al:'both',ind:425});
+  P('Instrumentos y recursos pedagógicos utilizados para la evaluación de salida 2026',{b:1,before:120});
+  parr(F.instr).forEach((t,i)=>P(`2.${i+2} ${t}`,{al:'both',ind:425}));
+  P('Modalidades y características de la aplicación de las pruebas de salida',{b:1,before:120});
+  parr(F.modal).forEach(t=>P('• '+t,{al:'both',ind:425}));
+  AREA_ORDEN.forEach(a=>{
+    const x = infoArea(a), N = x.st.N, lab = x.A.label, esE = a==='escritura';
+    P('Resultados de '+lab,{b:1,before:160});
+    P(`${a==='lectura'?'Lectura':a==='escritura'?'Escritura':'Matemática'} · Competencia: ${AREA_COMP[a]}.`,{i:1,al:'both'});
+    if(!N){ P('Aún no se registran estudiantes evaluados en esta área.'); return; }
+    P(`Resultados de los niveles de aprendizaje del ${F.grado} grado "E" (${N} estudiantes evaluados${x.aus?`, ${x.aus} ausente(s)`:''}):`,{al:'both'});
+    B.push({tbl:{head:['Nivel de aprendizaje','N.° de estudiantes','Porcentaje'],w:[4600,2300,2300],rows:[['AD · Logro destacado',x.st.lv.AD,pc(x.st.lv.AD,N)+'%'],['A · Logro esperado',x.st.lv.A,pc(x.st.lv.A,N)+'%'],['B · En proceso',x.st.lv.B,pc(x.st.lv.B,N)+'%'],['C · En inicio',x.st.lv.C,pc(x.st.lv.C,N)+'%'],['Total',N,'100%']],c:[1,2],boldLast:1}});
+    P(`Análisis a nivel de ${a==='mate'?'competencias y capacidades':'capacidades'} y desempeños:`,{al:'both',before:120});
+    B.push({tbl:{head:[a==='mate'?'Competencia':'Capacidad','Logro promedio del aula'],w:[7000,2200],rows:x.caps.map(c=>[c.t,c.p+'%']),c:[1]}});
+    P(`El mayor logro se observa en «${x.caps[0].t}» (${x.caps[0].p}%) y el menor, en «${x.caps[x.caps.length-1].t}» (${x.caps[x.caps.length-1].p}%). Las preguntas con mayor porcentaje de respuestas logradas fueron ${lista(x.mejores.map(q=>`la ${q.n} (${q.p}%)`))}; las de menor logro fueron ${lista(x.peores.map(q=>`la ${q.n} (${q.p}%)`))}: ${lista(x.peores.map(q=>q.desc.replace(/ \(.*\)$/,"")))}.`,{al:'both',before:100});
+  });
+  P('Acciones ejecutadas para el cierre de la estrategia',{b:1,before:160});
+  parr(F.acciones).forEach(t=>P('• '+t,{al:'both',ind:425}));
+  P('3. CONCLUSIONES',{b:1,before:160});
+  parr(F.concl).forEach((t,i)=>P(`3.${i+1} ${t}`,{al:'both',ind:425}));
+  P('4. RECOMENDACIONES',{b:1,before:160});
+  parr(F.recom).forEach((t,i)=>P(`4.${i+1} ${t}`,{al:'both',ind:425}));
+  P('Es todo cuanto debo informar.',{before:200});
+  P('Atentamente,',{after:600});
+  P('______________________________',{al:'center',after:0}); P(F.de,{al:'center',b:1,after:0}); P(F.cargo,{al:'center'});
+  P('5. ANEXOS',{b:1,before:240,pb:1});
+  P('Anexo 1: Relación de estudiantes por nivel de aprendizaje y área.',{b:1});
+  const niv = (a,n)=>{ const r=recOf(a,n); return r&&r.done ? (r.ausente?'Aus.':evaluate(a,r.ans).nivel) : '—'; };
+  B.push({tbl:{head:['N.°','Estudiante','Lectura','Escritura','Matemática'],w:[600,4800,1300,1300,1400],rows:ROSTER.map(r=>[r.n,r.name,niv('lectura',r.n),niv('escritura',r.n),niv('mate',r.n)]),c:[0,2,3,4]}});
+  P('Anexo 2: Porcentaje de respuestas logradas por pregunta.',{b:1,before:200});
+  AREA_ORDEN.forEach(a=>{ const x=infoArea(a); if(!x.st.N) return;
+    P(x.A.label,{b:1,before:100,after:60});
+    B.push({tbl:{head:['P','Descripción','% logrado'],w:[600,6900,1500],rows:x.pq.map(q=>[q.n,q.desc,q.p+'%']),c:[0,2]}}); });
+  return B;
+}
+function blocksToHTML(B){
+  const e = esc;
+  return B.map(b=>{
+    if(b.p!==undefined){ const st=`text-align:${b.al==='both'?'justify':(b.al||'left')};margin:${(b.before||0)/20}pt 0 ${(b.after===undefined?6:b.after/20)}pt ${(b.ind||0)/20}pt;${b.b?'font-weight:700;':''}${b.i?'font-style:italic;':''}${b.u?'text-decoration:underline;':''}`; return `<p style="${st}${b.pb?'page-break-before:always;':''}">${e(b.p)}</p>`; }
+    if(b.kv) return '<table style="border:0;width:100%;margin-bottom:8pt">'+b.kv.map(k=>`<tr><td style="border:0;width:70pt;vertical-align:top;font-weight:700">${e(k[0])}</td><td style="border:0;width:8pt;vertical-align:top">:</td><td style="border:0"><b>${e(k[1])}</b>${k[2]?'<br>'+e(k[2]):''}</td></tr>`).join('')+'</table>';
+    if(b.tbl){ const t=b.tbl; return '<table style="margin:4pt 0 8pt"><tr>'+t.head.map(h=>`<th>${e(h)}</th>`).join('')+'</tr>'+t.rows.map((r,ri)=>'<tr>'+r.map((c,ci)=>`<td style="${(t.c||[]).includes(ci)?'text-align:center;':''}${t.boldLast&&ri===t.rows.length-1?'font-weight:700;':''}">${e(c)}</td>`).join('')+'</tr>').join('')+'</table>'; }
+    return '';
+  }).join('');
+}
+/* ---- Word (.docx) ---- */
+const wx = t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function wRun(t,o={}){ return `<w:r><w:rPr>${o.b?'<w:b/>':''}${o.i?'<w:i/>':''}${o.u?'<w:u w:val="single"/>':''}</w:rPr><w:t xml:space="preserve">${wx(t)}</w:t></w:r>`; }
+function wPara(runs,o={}){ return `<w:p><w:pPr>${o.pb?'<w:pageBreakBefore/>':''}${o.keep?'<w:keepNext/>':''}<w:spacing w:before="${o.before||0}" w:after="${o.after===undefined?120:o.after}"/>${o.ind?`<w:ind w:left="${o.ind}"/>`:''}<w:jc w:val="${o.al||'left'}"/></w:pPr>${runs}</w:p>`; }
+function wTable(rows,w,o={}){
+  const bd = o.noBorder ? '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>' : ['top','left','bottom','right','insideH','insideV'].reduce((a,s)=>a+`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="808080"/>`,'<w:tblBorders>')+'</w:tblBorders>';
+  return `<w:tbl><w:tblPr><w:tblW w:w="${w.reduce((a,b)=>a+b,0)}" w:type="dxa"/>${bd}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${w.map(x=>`<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>${rows}</w:tbl>`;
+}
+const wCell = (w,inner,shade)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${shade?'<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/>':''}</w:tcPr>${inner}</w:tc>`;
+function blocksToDocx(B){
+  let body = '';
+  B.forEach(b=>{
+    if(b.p!==undefined){ body += wPara(wRun(b.p,{b:b.b,i:b.i,u:b.u}),{al:b.al,ind:b.ind,before:b.before,after:b.after,pb:b.pb,keep:b.b}); }
+    else if(b.kv){ const w=[1500,300,7300]; body += wTable(b.kv.map(k=>`<w:tr>${wCell(w[0],wPara(wRun(k[0],{b:1}),{after:80}))}${wCell(w[1],wPara(wRun(':'),{after:80}))}${wCell(w[2],wPara(wRun(k[1],{b:1}),{after:k[2]?0:80})+(k[2]?wPara(wRun(k[2]),{after:80}):''))}</w:tr>`).join(''),w,{noBorder:1})+wPara('',{after:60}); }
+    else if(b.tbl){ const t=b.tbl, c=t.c||[];
+      let rows = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${t.head.map((h,i)=>wCell(t.w[i],wPara(wRun(h,{b:1}),{al:c.includes(i)?'center':'left',after:40}),1)).join('')}</w:tr>`;
+      t.rows.forEach((r,ri)=>{ rows += `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map((v,i)=>wCell(t.w[i],wPara(wRun(v,{b:t.boldLast&&ri===t.rows.length-1}),{al:c.includes(i)?'center':'left',after:40}))).join('')}</w:tr>`; });
+      body += wTable(rows,t.w)+wPara('',{after:60}); }
+  });
+  return body;
+}
+async function docxInforme(){
+  const B = bloquesInforme(), te = s=>new TextEncoder().encode(s);
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const files = [
+   {name:'[Content_Types].xml',data:te('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>')},
+   {name:'_rels/.rels',data:te('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')},
+   {name:'word/_rels/document.xml.rels',data:te('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')},
+   {name:'word/styles.xml',data:te(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="es-PE"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`)},
+   {name:'word/document.xml',data:te(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${blocksToDocx(B)}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`)}
+  ];
+  const blob = await writeZip(files), blob2 = new Blob([blob],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob2); a.download=`Informe_${infGet().nro}-2026_Resultados_6E.docx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+/* ---- Pestaña Informe ---- */
+function renderInforme(){
+  const F = infGet(), D = defaultsInforme();
+  const ta = (k,l,r)=>`<label>${l}</label><textarea class="msg" rows="${r}" data-inf="${k}">${esc(F[k])}</textarea>`;
+  const inp = (k,l,t='text')=>`<label>${l}</label><input type="${t}" data-inf="${k}" value="${esc(F[k])}">`;
+  const hechos = AREA_ORDEN.map(a=>`${AREAS[a].label}: ${aulaStats(a).N}/${ROSTER.length}`).join(' · ');
+  el('informeBox').innerHTML = `<div class="card"><h2>📝 Informe de resultados (evaluación de salida)</h2>
+   <p class="hint">Sigue el formato del informe de la Estrategia de Refuerzo Escolar 2026. Las tablas, porcentajes y análisis salen de las evaluaciones guardadas (${esc(hechos)}). Revise y edite los textos; luego descargue el Word.</p>
+   <div style="display:flex;gap:8px"><div style="flex:1">${inp('nro','N.° de informe')}</div><div style="flex:1">${inp('fecha','Fecha','date')}</div></div>
+   ${inp('lugar','Lugar')}${inp('de','De (nombre)')}${inp('cargo','Cargo')}${inp('grado','Grado (ej. 6.°)')}
+   ${ta('ant1','1.1 Antecedente',3)}${ta('ant2','1.2 Antecedente',2)}${ta('instr','Instrumentos y recursos utilizados',6)}${ta('modal','Modalidades y características de la aplicación',10)}${ta('acciones','Acciones ejecutadas para el cierre',5)}${ta('concl','Conclusiones (un párrafo por línea)',9)}${ta('recom','Recomendaciones (un párrafo por línea)',9)}
+   <p><button class="btn gold" data-inf-act="word">⬇️ Descargar informe en Word</button> <button class="btn out" data-inf-act="print">🖨 Imprimir / PDF</button></p>
+   <p><button class="btn out sm" data-inf-act="auto">↻ Volver a redactar con los resultados actuales</button> <span class="hint">(reemplaza los textos editados)</span></p><div class="status" id="infStatus" role="status"></div>
+   <details><summary>Vista previa</summary><div style="background:#fff;padding:10px;border:1px solid var(--line);font-size:13px;overflow-x:auto">${blocksToHTML(bloquesInforme())}</div></details></div>`;
+}
+document.addEventListener('change',ev=>{ const k=ev.target.dataset&&ev.target.dataset.inf; if(!k) return; S.inf[k]=ev.target.value; save('inf',S.inf); el('infStatus').textContent='✔ Guardado en este dispositivo.'; });
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-inf-act]'); if(!b) return; ev.preventDefault();
+  const a=b.dataset.infAct;
+  if(a==='word'){ try{ await docxInforme(); el('infStatus').textContent='✔ Informe descargado.'; }catch(e){ el('infStatus').textContent='⚠ No se pudo generar: '+e.message; } }
+  if(a==='print') printHTML('<div style="font-family:Arial,sans-serif;font-size:11pt">'+blocksToHTML(bloquesInforme())+'</div>');
+  if(a==='auto' && confirm('Se reemplazarán los textos que haya editado por una redacción nueva con los resultados actuales. ¿Continuar?')){ ['ant1','ant2','instr','modal','acciones','concl','recom'].forEach(k=>delete S.inf[k]); save('inf',S.inf); renderInforme(); }
+});
+
 if('serviceWorker' in navigator){
   window.addEventListener('load', async ()=>{
     try{
       // Limpieza única de service workers y cachés anteriores (NO toca los datos guardados de la app)
-      if(!localStorage.getItem('pwa_limpieza_v3')){
+      if(!localStorage.getItem('pwa_limpieza_v4')){
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map(r=>r.unregister()));
         if(window.caches){ const claves = await caches.keys(); await Promise.all(claves.map(k=>caches.delete(k))); }
-        localStorage.setItem('pwa_limpieza_v3','1');
+        localStorage.setItem('pwa_limpieza_v4','1');
       }
       await navigator.serviceWorker.register('./sw.js',{scope:'./'});
     }catch(e){}
