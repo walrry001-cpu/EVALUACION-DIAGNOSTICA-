@@ -86,7 +86,7 @@ textarea.msg{width:100%;font:inherit;font-size:13px;margin-top:6px;} input[type=
   <section id="tab-informe"><div id="informeBox"></div></section>
   <section id="tab-copia"><div id="copiaBox"></div></section>
 </main>
-<div class="foot">Evaluador de prueba diagnóstica · Prof. Walter Rodrigo Arribasplata Chavarry<br>Los datos se guardan solo en este dispositivo · Versión 20261210b</div>
+<div class="foot">Evaluador de prueba diagnóstica · Prof. Walter Rodrigo Arribasplata Chavarry<br>Los datos se guardan solo en este dispositivo · Versión 20261211a</div>
 <div id="scanModal" role="dialog" aria-label="Escáner de Escritura"><div class="box">
   <h2>📷 Escanear hoja de Escritura</h2>
   <p class="hint" id="scanWho"></p>
@@ -107,7 +107,7 @@ textarea.msg{width:100%;font:inherit;font-size:13px;margin-top:6px;} input[type=
     <p class="hint">Abra el chat con Claude, pegue las indicaciones y adjunte la foto (junto con la consigna de la prueba). La foto no lleva el nombre del estudiante.</p>
   </div>
   <h3 style="color:#fff">2. Pegue aquí el resultado de Claude</h3>
-  <textarea id="scanPaste" rows="3" placeholder="Pegue la línea de código, por ejemplo: ESC-7-ABBACB"></textarea>
+  <textarea id="scanPaste" rows="3" placeholder="Pegue solo la línea de código que le dé el evaluador (ESC-7-seis letras)"></textarea>
   <div class="row"><button class="btn gold" data-scan="apply">✔ Cargar los 6 criterios</button><button class="btn out" data-scan="close">Cerrar</button></div>
   <div class="status" id="scanStatus" style="color:#c9d6f5" role="status"></div>
 </div></div>
@@ -718,7 +718,7 @@ function scPrompt(){
   '2. Evalúa los 6 criterios de mi registro con A (logrado), B (en proceso) o C (no logrado), según el CNEB y los criterios de la prueba del MINEDU. Para cada criterio da una razón breve que cite fragmentos del texto:\n'+
   '   Criterio 1: Adecuación al tipo textual\n   Criterio 2: Registro\n   Criterio 3: Coherencia\n   Criterio 4: Cohesión\n   Criterio 5: Puntuación\n   Criterio 6: Recursos ortográficos\n'+
   '3. No inventes exigencias que no estén en la consigna. Si la foto no permite evaluar bien un criterio, dímelo en vez de adivinar.\n'+
-  '4. Cierra con una sola línea de código, sin nada más en esa línea, con las seis letras en orden del criterio 1 al 6. Ejemplo: ESC-'+n+'-ABBACB';
+  '4. Cierra con una sola línea de código, sin nada más en esa línea, con seis letras (cada una A, B o C) en orden del criterio 1 al 6. El formato es ESC-'+n+'-XXXXXX, y cada X se reemplaza por la letra que corresponda.';
 }
 async function scClip(t){
   try{ await navigator.clipboard.writeText(t); return true; }catch(e){
@@ -728,8 +728,10 @@ async function scClip(t){
 }
 function scApply(){
   const txt=el('scanPaste').value||'';
-  const m=/ESC\s*[-:]?\s*(\d{1,2})\s*[-:]?\s*([ABCabc](?:[\s,.\-]*[ABCabc]){5})(?![ABCabc])/.exec(txt);
-  if(!m){ scStatus('⚠ No encontré la línea de código. Debe verse así: ESC-7-ABBACB (seis letras A, B o C).'); return; }
+  if(/Soy docente de 6|Te envío la foto de la hoja|Transcribe el texto tal como/.test(txt)){ scStatus('⚠ Eso es el texto de las indicaciones, no el resultado. Péguelas en el chat con Claude y traiga aquí solo la línea de código que él le devuelva.'); return; }
+  const re=/ESC\s*[-:]?\s*(\d{1,2})\s*[-:]?\s*([ABCabc](?:[\s,.\-]*[ABCabc]){5})(?![ABCabc])/g; let m=null, mm;
+  while((mm=re.exec(txt))!==null) m=mm;
+  if(!m){ scStatus('⚠ No encontré la línea de código. Debe ser ESC, el número del estudiante y seis letras A, B o C.'); return; }
   const num=Number(m[1]), L=m[2].toUpperCase().replace(/[^ABC]/g,'');
   if(L.length!==6){ scStatus('⚠ El código debe tener exactamente 6 letras.'); return; }
   if(num!==SC.n){ scStatus('⚠ El código es del estudiante N.° '+num+' y usted está en el N.° '+SC.n+'. No se cargó nada.'); return; }
@@ -767,13 +769,13 @@ if('serviceWorker' in navigator){
   window.addEventListener('load', async ()=>{
     try{
       // Limpieza única de service workers y cachés anteriores (NO toca los datos guardados de la app)
-      if(!localStorage.getItem('pwa_limpieza_v6')){
+      if(!localStorage.getItem('pwa_limpieza_v7')){
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map(r=>r.unregister()));
         if(window.caches){ const claves = await caches.keys(); await Promise.all(claves.map(k=>caches.delete(k))); }
-        localStorage.setItem('pwa_limpieza_v6','1');
+        localStorage.setItem('pwa_limpieza_v7','1');
       }
-      await navigator.serviceWorker.register('./sw.js?v=20261210b',{scope:'./'});
+      await navigator.serviceWorker.register('./sw.js?v=20261211a',{scope:'./'});
     }catch(e){}
   });
 }
